@@ -29,6 +29,10 @@ import (
 
 var (
 	ErrWriteTooLong    = errors.New("ar: write too long")
+
+	// ErrNegativeSize is returned by WriteHeader for a header with a
+	// negative Size.
+	ErrNegativeSize = errors.New("ar: negative size in header")
 )
 
 // Writer provides sequential writing of an ar archive.
@@ -47,6 +51,7 @@ var (
 type Writer struct {
 	w io.Writer
 	nb int64 // number of unwritten bytes for the current file entry
+	pad int64 // 1 if the current entry has an odd size and still needs its padding byte
 }
 
 // Create a new ar writer that writes to w
@@ -79,6 +84,11 @@ func (aw *Writer) string(b []byte, str string) {
 // Writes to the current entry in the ar archive
 // Returns ErrWriteTooLong if more than header.Size
 // bytes are written after a call to WriteHeader
+//
+// The returned count only covers bytes of b. The padding byte that aligns
+// entries of odd size to an even offset is written once, together with the
+// last byte of the entry, so the data may be written in any number of
+// chunks and io.Copy works.
 func (aw *Writer) Write(b []byte) (n int, err error) {
 	if int64(len(b)) > aw.nb {
 		b = b[0:aw.nb]
@@ -90,12 +100,14 @@ func (aw *Writer) Write(b []byte) (n int, err error) {
 		return n, werr
 	}
 
-	if len(b)%2 == 1 { // data size must be aligned to an even byte
-		n2, _ := aw.w.Write([]byte{'\n'})
-		return n+n2, err
+	if aw.nb == 0 && aw.pad != 0 { // entry complete, align to an even byte
+		aw.pad = 0
+		if _, perr := aw.w.Write([]byte{'\n'}); perr != nil {
+			return n, perr
+		}
 	}
 
-	return
+	return n, err
 }
 
 func (aw *Writer) WriteGlobalHeader() error {
@@ -105,8 +117,15 @@ func (aw *Writer) WriteGlobalHeader() error {
 
 // Writes the header to the underlying writer and prepares
 // to receive the file payload
+//
+// Returns ErrNegativeSize if hdr.Size is negative; nothing is written then.
 func (aw *Writer) WriteHeader(hdr *Header) error {
+	aw.nb, aw.pad = 0, 0
+	if hdr.Size < 0 {
+		return ErrNegativeSize
+	}
 	aw.nb = int64(hdr.Size)
+	aw.pad = int64(hdr.Size % 2)
 	header := make([]byte, HEADER_BYTE_SIZE)
 	s := slicer(header)
 

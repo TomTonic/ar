@@ -22,12 +22,17 @@ THE SOFTWARE.
 package ar
 
 import (
+	"errors"
 	"io"
 	"io/ioutil"
 	"os"
 	"strconv"
 	"time"
 )
+
+// ErrHeader is returned by Reader.Next if the member header is malformed,
+// e.g. because it announces a negative member size (GO-2026-6905).
+var ErrHeader = errors.New("ar: invalid header")
 
 // Provides read access to an ar archive.
 // Call next to skip files
@@ -117,6 +122,11 @@ func (rd *Reader) readHeader() (*Header, error) {
 	header.Gid = int(rd.numeric(s.next(6)))
 	header.Mode = rd.octal(s.next(8))
 	header.Size = rd.numeric(s.next(10))
+	if header.Size < 0 {
+		// A negative size would later make Read slice with a negative
+		// bound (panic) and skipUnread seek backwards.
+		return nil, ErrHeader
+	}
 
 	rd.nb = int64(header.Size)
 	if header.Size%2 == 1 {
@@ -142,7 +152,7 @@ func (rd *Reader) Next() (*Header, error) {
 
 // Read data from the current entry in the archive.
 func (rd *Reader) Read(b []byte) (n int, err error) {
-	if rd.nb == 0 {
+	if rd.nb <= 0 {
 		return 0, io.EOF
 	}
 	if int64(len(b)) > rd.nb {

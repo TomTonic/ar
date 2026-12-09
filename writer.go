@@ -33,6 +33,13 @@ var (
 	// ErrNegativeSize is returned by WriteHeader for a header with a
 	// negative Size.
 	ErrNegativeSize = errors.New("ar: negative size in header")
+
+	// ErrFieldOverflow is returned by WriteHeader if a header field does
+	// not fit into its fixed width field of the ar format (name 16 bytes,
+	// mtime 12, uid and gid 6, mode 8 including the "100" prefix, size 10
+	// digits) or the mode is negative. Such values used to be truncated
+	// silently, which produced a corrupt header.
+	ErrFieldOverflow = errors.New("ar: header field does not fit")
 )
 
 // Writer provides sequential writing of an ar archive.
@@ -115,14 +122,38 @@ func (aw *Writer) WriteGlobalHeader() error {
 	return err
 }
 
+// fitsDecimal reports whether x written in decimal fits in width bytes.
+func fitsDecimal(x int64, width int) bool {
+	return len(strconv.FormatInt(x, 10)) <= width
+}
+
+func validateHeader(hdr *Header) error {
+	// the mode is written as "100" + octal digits into 8 bytes
+	modeOK := hdr.Mode >= 0 && len(strconv.FormatInt(hdr.Mode, 8)) <= 5
+
+	if len(hdr.Name) > 16 ||
+		!fitsDecimal(hdr.ModTime.Unix(), 12) ||
+		!fitsDecimal(int64(hdr.Uid), 6) ||
+		!fitsDecimal(int64(hdr.Gid), 6) ||
+		!modeOK ||
+		!fitsDecimal(hdr.Size, 10) {
+		return ErrFieldOverflow
+	}
+	return nil
+}
+
 // Writes the header to the underlying writer and prepares
 // to receive the file payload
 //
-// Returns ErrNegativeSize if hdr.Size is negative; nothing is written then.
+// Returns ErrNegativeSize if hdr.Size is negative and ErrFieldOverflow if
+// another field does not fit its fixed width; nothing is written then.
 func (aw *Writer) WriteHeader(hdr *Header) error {
 	aw.nb, aw.pad = 0, 0
 	if hdr.Size < 0 {
 		return ErrNegativeSize
+	}
+	if err := validateHeader(hdr); err != nil {
+		return err
 	}
 	aw.nb = int64(hdr.Size)
 	aw.pad = int64(hdr.Size % 2)

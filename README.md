@@ -107,7 +107,7 @@ golangci-lint run      # linter, configuration in .golangci.yml
 go test -run xxx -fuzz=FuzzReader -fuzztime=60s .   # fuzzing
 ```
 
-The code must keep working with Go 1.18 and must not use anything beyond the
+The module requires Go 1.25 or newer and must not use anything beyond the
 standard library. See [AGENTS.md](AGENTS.md) for the project rules, including
 the compatibility rules of a drop-in replacement.
 

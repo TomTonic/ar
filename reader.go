@@ -23,6 +23,7 @@ THE SOFTWARE.
 package ar
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"strconv"
@@ -76,12 +77,7 @@ func NewReader(r io.Reader) *Reader {
 // string returns the field without its trailing padding spaces; a field that
 // consists only of spaces yields the empty string.
 func (rd *Reader) string(b []byte) string {
-	i := len(b) - 1
-	for i >= 0 && b[i] == 32 {
-		i--
-	}
-
-	return string(b[0 : i+1])
+	return string(bytes.TrimRight(b, " "))
 }
 
 func (rd *Reader) numeric(b []byte) int64 {
@@ -113,9 +109,9 @@ func (rd *Reader) octal(b []byte) int64 {
 		i--
 	}
 
-	field := b[0 : i+1]
-	if len(field) > 3 && string(field[:3]) == "100" {
-		field = field[3:]
+	field := b[:i+1]
+	if rest, ok := bytes.CutPrefix(field, []byte("100")); ok && len(rest) > 0 {
+		field = rest
 	}
 
 	n, err := strconv.ParseInt(string(field), 8, 64)
@@ -160,11 +156,7 @@ func (rd *Reader) readHeader() (*Header, error) {
 	}
 
 	rd.nb = header.Size
-	if header.Size%2 == 1 {
-		rd.pad = 1
-	} else {
-		rd.pad = 0
-	}
+	rd.pad = header.Size % 2
 
 	return header, nil
 }
@@ -191,9 +183,7 @@ func (rd *Reader) Read(b []byte) (n int, err error) {
 	if rd.nb <= 0 {
 		return 0, io.EOF
 	}
-	if int64(len(b)) > rd.nb {
-		b = b[0:rd.nb]
-	}
+	b = b[:min(int64(len(b)), rd.nb)]
 	n, err = rd.r.Read(b)
 	rd.nb -= int64(n)
 

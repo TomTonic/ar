@@ -110,12 +110,12 @@ func TestOctalNeverPanics(t *testing.T) {
 			t.Fatalf("octal panicked: %v", r)
 		}
 	}()
-	for c := 0; c < 256; c++ {
-		for pos := 0; pos < 8; pos++ {
+	for c := range 256 {
+		for pos := range 8 {
 			for padLen := 0; padLen <= 8-pos; padLen++ {
 				field := bytes.Repeat([]byte{' '}, 8)
 				field[pos] = byte(c)
-				for j := 0; j < padLen; j++ {
+				for j := range padLen {
 					field[7-j] = ' '
 				}
 				rd.octal(field)

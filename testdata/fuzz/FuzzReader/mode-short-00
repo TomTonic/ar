@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("!<arch>\nevil            1361157466  501   20    00      0         `\n")

@@ -84,15 +84,35 @@ func (rd *Reader) numeric(b []byte) int64 {
 	return n
 }
 
+// modeMask keeps the permission bits including setuid, setgid and sticky.
+const modeMask = 07777
+
+// octal parses the mode field.
+//
+// The common form is "100" (regular file) followed by the permission bits,
+// e.g. "100644"; that is also what Writer produces ("1000" for mode 0, which
+// is why the prefix is stripped before parsing instead of parsing the whole
+// field). Other archives store the full st_mode of other file types
+// ("40755" directory), only the permission bits ("644") or just "0". The
+// result is always the permission bits only, which is what Header.Mode has
+// always contained for the usual form. Unparsable or negative values yield 0.
 func (rd *Reader) octal(b []byte) int64 {
 	i := len(b)-1
 	for i > 0 && b[i] == 32 {
 		i--
 	}
 
-	n, _ := strconv.ParseInt(string(b[3:i+1]), 8, 64)
+	field := b[0:i+1]
+	if len(field) > 3 && string(field[:3]) == "100" {
+		field = field[3:]
+	}
 
-	return n
+	n, err := strconv.ParseInt(string(field), 8, 64)
+	if err != nil || n < 0 {
+		return 0
+	}
+
+	return n & modeMask
 }
 
 func (rd *Reader) skipUnread() error {

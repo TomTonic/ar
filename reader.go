@@ -64,9 +64,11 @@ func NewReader(r io.Reader) *Reader {
 	return &Reader{r: r}
 }
 
+// string returns the field without its trailing padding spaces; a field that
+// consists only of spaces yields the empty string.
 func (rd *Reader) string(b []byte) string {
 	i := len(b)-1
-	for i > 0 && b[i] == 32 {
+	for i >= 0 && b[i] == 32 {
 		i--
 	}
 

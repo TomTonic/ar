@@ -69,16 +69,16 @@ type member struct {
 
 type drainResult struct {
 	members  []member
-	err      error       // error that ended the iteration (io.EOF == clean end)
-	panicked interface{} // non-nil if the reader panicked
-	runaway  bool        // Next kept succeeding more often than the input allows
+	err      error // error that ended the iteration (io.EOF == clean end)
+	panicked any   // non-nil if the reader panicked
+	runaway  bool  // Next kept succeeding more often than the input allows
 }
 
 // readBody reads the current member with a buffer of the given size.
 func readBody(rd *Reader, bufSize int) ([]byte, error) {
 	var out []byte
 	buf := make([]byte, bufSize)
-	for i := 0; i < 1<<20; i++ { // guard against a Read that never ends
+	for range 1 << 20 { // guard against a Read that never ends
 		n, err := rd.Read(buf)
 		out = append(out, buf[:n]...)
 		if err == io.EOF {

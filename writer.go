@@ -71,28 +71,13 @@ type Writer struct {
 // NewWriter returns a Writer that writes an ar archive to w.
 func NewWriter(w io.Writer) *Writer { return &Writer{w: w} }
 
-func (aw *Writer) numeric(b []byte, x int64) {
-	s := strconv.FormatInt(x, 10)
-	for len(s) < len(b) {
-		s += " "
+// putField stores s in the fixed width field b, truncated or padded with
+// spaces on the right.
+func putField(b []byte, s string) {
+	n := copy(b, s)
+	for i := n; i < len(b); i++ {
+		b[i] = ' '
 	}
-	copy(b, s)
-}
-
-func (aw *Writer) octal(b []byte, x int64) {
-	s := "100" + strconv.FormatInt(x, 8)
-	for len(s) < len(b) {
-		s += " "
-	}
-	copy(b, s)
-}
-
-func (aw *Writer) string(b []byte, str string) {
-	s := str
-	for len(s) < len(b) {
-		s += " "
-	}
-	copy(b, s)
 }
 
 // Write writes data of the current member.
@@ -106,7 +91,7 @@ func (aw *Writer) string(b []byte, str string) {
 // chunks and io.Copy works.
 func (aw *Writer) Write(b []byte) (n int, err error) {
 	if int64(len(b)) > aw.nb {
-		b = b[0:aw.nb]
+		b = b[:aw.nb]
 		err = ErrWriteTooLong
 	}
 	n, werr := aw.w.Write(b)
@@ -128,7 +113,7 @@ func (aw *Writer) Write(b []byte) (n int, err error) {
 // WriteGlobalHeader writes the magic string that starts an ar archive. Call
 // it once, before the first WriteHeader.
 func (aw *Writer) WriteGlobalHeader() error {
-	_, err := aw.w.Write([]byte(GLOBAL_HEADER))
+	_, err := io.WriteString(aw.w, GLOBAL_HEADER)
 	return err
 }
 
@@ -170,13 +155,13 @@ func (aw *Writer) WriteHeader(hdr *Header) error {
 	header := make([]byte, HEADER_BYTE_SIZE)
 	s := slicer(header)
 
-	aw.string(s.next(16), hdr.Name)
-	aw.numeric(s.next(12), hdr.ModTime.Unix())
-	aw.numeric(s.next(6), int64(hdr.Uid))
-	aw.numeric(s.next(6), int64(hdr.Gid))
-	aw.octal(s.next(8), hdr.Mode)
-	aw.numeric(s.next(10), hdr.Size)
-	aw.string(s.next(2), "`\n")
+	putField(s.next(16), hdr.Name)
+	putField(s.next(12), strconv.FormatInt(hdr.ModTime.Unix(), 10))
+	putField(s.next(6), strconv.Itoa(hdr.Uid))
+	putField(s.next(6), strconv.Itoa(hdr.Gid))
+	putField(s.next(8), "100"+strconv.FormatInt(hdr.Mode, 8))
+	putField(s.next(10), strconv.FormatInt(hdr.Size, 10))
+	putField(s.next(2), "`\n")
 
 	_, err := aw.w.Write(header)
 

@@ -43,9 +43,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # "1.18" is the minimum declared in go.mod; this module is meant as
-        # a drop-in replacement, so the oldest supported Go must keep working.
-        go-version: ["1.18", stable]
+        # "1.26" is the minimum declared in go.mod, so the oldest supported
+        # Go must keep working next to the current one.
+        go-version: ["1.26", stable]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

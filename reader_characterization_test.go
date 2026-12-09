@@ -123,8 +123,8 @@ func TestReadZeroSizeMember(t *testing.T) {
 	if err != nil || hdr.Size != 0 {
 		t.Fatalf("Next = %+v, %v", hdr, err)
 	}
-	if n, err := rd.Read(make([]byte, 8)); n != 0 || err != io.EOF {
-		t.Errorf("Read of empty member = %d, %v, want 0, io.EOF", n, err)
+	if n, rerr := rd.Read(make([]byte, 8)); n != 0 || rerr != io.EOF {
+		t.Errorf("Read of empty member = %d, %v, want 0, io.EOF", n, rerr)
 	}
 	if hdr, err = rd.Next(); err != nil || hdr.Name != "full" {
 		t.Fatalf("Next = %+v, %v", hdr, err)

@@ -1,4 +1,4 @@
-/* 
+/*
 Copyright (c) 2013 Blake Smith <blakesmith0@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -19,6 +19,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
+
 package ar
 
 import (
@@ -31,11 +32,10 @@ import (
 
 func TestReadHeader(t *testing.T) {
 	f, err := os.Open("./fixtures/hello.a")
-	defer f.Close()
-
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
+	defer f.Close()
 	reader := NewReader(f)
 	header, err := reader.Next()
 	if err != nil {
@@ -50,9 +50,9 @@ func TestReadHeader(t *testing.T) {
 	if header.ModTime != expectedModTime {
 		t.Errorf("ModTime should be %s but is %s", expectedModTime, header.ModTime)
 	}
-	expectedUid := 501
-	if header.Uid != expectedUid {
-		t.Errorf("Uid should be %d but is %d", expectedUid, header.Uid)
+	expectedUID := 501
+	if header.Uid != expectedUID {
+		t.Errorf("Uid should be %d but is %d", expectedUID, header.Uid)
 	}
 	expectedGid := 20
 	if header.Gid != expectedGid {
@@ -66,11 +66,10 @@ func TestReadHeader(t *testing.T) {
 
 func TestReadBody(t *testing.T) {
 	f, err := os.Open("./fixtures/hello.a")
-	defer f.Close()
-
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
+	defer f.Close()
 	reader := NewReader(f)
 	_, err = reader.Next()
 	if err != nil && err != io.EOF {
@@ -88,11 +87,10 @@ func TestReadBody(t *testing.T) {
 
 func TestReadMulti(t *testing.T) {
 	f, err := os.Open("./fixtures/multi_archive.a")
-	defer f.Close()
-
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
+	defer f.Close()
 	reader := NewReader(f)
 	var buf bytes.Buffer
 	for {

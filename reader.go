@@ -1,4 +1,4 @@
-/* 
+/*
 Copyright (c) 2013 Blake Smith <blakesmith0@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -19,13 +19,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
+
 package ar
 
 import (
 	"errors"
 	"io"
-	"io/ioutil"
-	"os"
 	"strconv"
 	"time"
 )
@@ -34,32 +33,42 @@ import (
 // e.g. because it announces a negative member size (GO-2026-6905).
 var ErrHeader = errors.New("ar: invalid header")
 
-// Provides read access to an ar archive.
-// Call next to skip files
-// 
+// A Reader provides sequential read access to the members of an ar archive.
+//
+// Call Next to advance to the next member (this also skips the unread rest
+// of the current one), then Read to read the member's data. Next returns
+// io.EOF at the end of the archive.
+//
 // Example:
-//	reader := NewReader(f)
-//	var buf bytes.Buffer
+//
+//	reader := ar.NewReader(f)
 //	for {
-//		_, err := reader.Next()
+//		hdr, err := reader.Next()
 //		if err == io.EOF {
 //			break
 //		}
 //		if err != nil {
-//			t.Errorf(err.Error())
+//			return err
 //		}
-//		io.Copy(&buf, reader)
+//		fmt.Println(hdr.Name)
+//		if _, err := io.Copy(io.Discard, reader); err != nil {
+//			return err
+//		}
 //	}
-
 type Reader struct {
-	r io.Reader
-	nb int64
+	r   io.Reader
+	nb  int64
 	pad int64
 }
 
-// Copies read data to r. Strips the global ar header.
+// NewReader returns a Reader that reads the archive from r.
+//
+// It discards the first 8 bytes, the global ar header, without checking
+// them. A truncated input shows up as an error from the first call to Next.
+// If r implements io.Seeker, Next skips unread data by seeking instead of
+// reading it.
 func NewReader(r io.Reader) *Reader {
-	io.CopyN(ioutil.Discard, r, 8) // Discard global header
+	_, _ = io.CopyN(io.Discard, r, 8) // global header; errors surface in Next
 
 	return &Reader{r: r}
 }
@@ -67,16 +76,16 @@ func NewReader(r io.Reader) *Reader {
 // string returns the field without its trailing padding spaces; a field that
 // consists only of spaces yields the empty string.
 func (rd *Reader) string(b []byte) string {
-	i := len(b)-1
+	i := len(b) - 1
 	for i >= 0 && b[i] == 32 {
 		i--
 	}
 
-	return string(b[0:i+1])
+	return string(b[0 : i+1])
 }
 
 func (rd *Reader) numeric(b []byte) int64 {
-	i := len(b)-1
+	i := len(b) - 1
 	for i > 0 && b[i] == 32 {
 		i--
 	}
@@ -99,12 +108,12 @@ const modeMask = 07777
 // result is always the permission bits only, which is what Header.Mode has
 // always contained for the usual form. Unparsable or negative values yield 0.
 func (rd *Reader) octal(b []byte) int64 {
-	i := len(b)-1
+	i := len(b) - 1
 	for i > 0 && b[i] == 32 {
 		i--
 	}
 
-	field := b[0:i+1]
+	field := b[0 : i+1]
 	if len(field) > 3 && string(field[:3]) == "100" {
 		field = field[3:]
 	}
@@ -121,11 +130,11 @@ func (rd *Reader) skipUnread() error {
 	skip := rd.nb + rd.pad
 	rd.nb, rd.pad = 0, 0
 	if seeker, ok := rd.r.(io.Seeker); ok {
-		_, err := seeker.Seek(skip, os.SEEK_CUR)
+		_, err := seeker.Seek(skip, io.SeekCurrent)
 		return err
 	}
 
-	_, err := io.CopyN(ioutil.Discard, rd.r, skip)
+	_, err := io.CopyN(io.Discard, rd.r, skip)
 	return err
 }
 
@@ -150,7 +159,7 @@ func (rd *Reader) readHeader() (*Header, error) {
 		return nil, ErrHeader
 	}
 
-	rd.nb = int64(header.Size)
+	rd.nb = header.Size
 	if header.Size%2 == 1 {
 		rd.pad = 1
 	} else {
@@ -160,19 +169,24 @@ func (rd *Reader) readHeader() (*Header, error) {
 	return header, nil
 }
 
-// Call Next() to skip to the next file in the archive file.
-// Returns a Header which contains the metadata about the 
-// file in the archive.
+// Next advances to the next member of the archive and returns its header.
+//
+// Unread data of the current member is skipped. It returns io.EOF at the end
+// of the archive, ErrHeader if the header is malformed (for example a
+// negative size) and any other error of the underlying reader, including
+// io.ErrUnexpectedEOF for a truncated header. After an error the Reader
+// should not be used further.
 func (rd *Reader) Next() (*Header, error) {
 	err := rd.skipUnread()
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return rd.readHeader()
 }
 
-// Read data from the current entry in the archive.
+// Read reads data from the current member, up to its size, and returns
+// io.EOF once the member is exhausted. Use Next to move to the next member.
 func (rd *Reader) Read(b []byte) (n int, err error) {
 	if rd.nb <= 0 {
 		return 0, io.EOF

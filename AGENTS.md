@@ -26,7 +26,7 @@ the fork.
 - New behavior is added as new identifiers or as stricter validation of
   malformed input. Any change of behavior for *valid* archives must be called
   out in the commit message and the PR description.
-- **Go 1.25 is the minimum** (`go` directive in `go.mod`, tested in CI). Use
+- **Go 1.26 is the minimum** (`go` directive in `go.mod`, tested in CI). Use
   modern Go (`min`/`max`, `for range <int>`, `any`, `bytes.CutPrefix`,
   `errors.Is`, ...), but nothing newer than the declared minimum. `go fix
   ./...` shows outdated idioms. Do not add dependencies.
@@ -156,7 +156,7 @@ reads as an assertion (e.g. `"returns ErrHeader for a negative size"`).
 ## CI/CD
 
 - All pushes and PRs are checked by: golangci-lint, `go mod tidy` check,
-  `go test -race` on Go 1.25 and the current Go, a coverage threshold and
+  `go test -race` on Go 1.26 and the current Go, a coverage threshold and
   CodeQL.
 - The fuzz workflow runs on demand (`workflow_dispatch`).
 - Workflow files live in `.github/workflows/`.
